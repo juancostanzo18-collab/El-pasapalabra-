@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>🔵 El Roscón del Saber — Laboratorio de Ensayos</title>
+  <style>
+    :root{--bg:#0f1724;--card:#0b1220;--accent:#2563eb;--muted:#94a3b8;--glass:rgba(255,255,255,0.04)}
+    *{box-sizing:border-box}
+    body{font-family:Inter,system-ui,Segoe UI,Roboto,"Helvetica Neue",Arial; margin:0; background:linear-gradient(180deg,#07102a 0%, #081028 60%), var(--bg); color:#e6eef8; min-height:100vh; padding:28px}
+    .wrap{max-width:1100px;margin:0 auto}
+    header{display:flex;align-items:center;gap:16px}
+    h1{font-size:20px;margin:0}
+    p.lead{color:var(--muted);margin:6px 0 18px}
+    .grid{display:grid;grid-template-columns:360px 1fr;gap:20px}
+    .card{background:var(--card);border-radius:12px;padding:16px;box-shadow:0 6px 20px rgba(2,6,23,0.6);}
+    .clues{display:grid;grid-template-columns:1fr;gap:8px;max-height:64vh;overflow:auto;padding-right:6px}
+    .clue{display:flex;align-items:flex-start;gap:8px;padding:8px;border-radius:8px;background:var(--glass)}
+    .clue .letter{width:36px;height:36px;border-radius:8px;background:#071a3a;display:flex;align-items:center;justify-content:center;font-weight:700}
+    .clue .meta{flex:1}
+    .clue .meta small{display:block;color:var(--muted)}
+    .controls{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+    .btn{background:var(--accent);color:white;padding:8px 12px;border-radius:8px;border:0;cursor:pointer}
+    .btn.ghost{background:transparent;border:1px solid rgba(255,255,255,0.06)}
+    .board{display:grid;grid-template-columns:repeat(6,1fr);gap:10px}
+    .cell{background:var(--glass);padding:12px;border-radius:8px;display:flex;flex-direction:column;align-items:center;gap:6px;min-height:78px}
+    .cell .letter{font-weight:800}
+    .cell input{width:100%;padding:6px;border-radius:6px;border:none;background:transparent;color:inherit;text-align:center;font-weight:700}
+    .score{display:flex;align-items:center;justify-content:space-between;gap:12px}
+    .result{padding:12px;border-radius:8px;background:linear-gradient(180deg,#071833,rgba(2,6,23,0.4));}
+    footer{margin-top:18px;color:var(--muted);font-size:13px}
+    @media(max-width:900px){.grid{grid-template-columns:1fr} .board{grid-template-columns:repeat(3,1fr)}}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>🔵 El Roscón del Saber: Laboratorio de Ensayos</h1>
+    </header>
+    <p class="lead">Responde cada pista (A–V). Cada acierto vale 40 puntos. Puntaje máximo 1000 (25x40). Usa "Comprobar" o pulsa Enter en cada casilla.</p>
+
+    <div class="grid">
+      <div class="card">
+        <div class="score">
+          <div>
+            <strong>Puntos:</strong> <span id="points">0</span> / 1000
+          </div>
+          <div>
+            <strong>Aciertos:</strong> <span id="hits">0</span> / 25
+          </div>
+        </div>
+
+        <hr style="opacity:.06;margin:12px 0">
+
+        <div class="board" id="board"></div>
+
+        <div style="margin-top:12px;display:flex;gap:8px">
+          <button class="btn" id="checkAll">Comprobar todo</button>
+          <button class="btn ghost" id="revealAll">Revelar respuestas</button>
+          <button class="btn ghost" id="reset">Reiniciar</button>
+        </div>
+
+        <div style="margin-top:12px" class="result" id="resultBox">Sigue las pistas a la derecha y escribe la palabra clave en la casilla correspondiente.</div>
+      </div>
+
+      <div class="card">
+        <h3 style="margin-top:0">Pistas</h3>
+        <div class="clues" id="clues"></div>
+      </div>
+    </div>
+
+    <footer>
+      <strong>¿Dónde ponerlo?</strong> Puedes guardar este archivo como <code>roscon-del-saber.html</code> y abrirlo en tu navegador. También puedes subirlo a GitHub Pages, Netlify o Vercel para compartirlo en línea. (Instrucciones abajo)
+    </footer>
+  </div>
+
+  <script>
+    // --- Datos: letras A-V ---
+    const items = [
+      {k:'A', clue:'(Motor) Uno de los cuatro tiempos del ciclo Otto, donde el pistón baja y entra la mezcla aire-combustible al cilindro.', ans:'Admisión'},
+      {k:'B', clue:'(Ensayo) Tipo de ensayo de dureza que utiliza una Bola de acero o carburo como penetrador.', ans:'Brinell'},
+      {k:'C', clue:'(Motor) Uno de los cuatro tiempos del ciclo Otto, donde el pistón sube y Comprime la mezcla dentro del cilindro.', ans:'Compresión'},
+      {k:'D', clue:'(Propiedad) Resistencia que tiene un material para ser Deformado de forma permanente por rayado o penetración.', ans:'Dureza'},
+      {k:'E', clue:'(Motor) Tiempo del ciclo Otto donde el pistón sube y Expulsa los gases quemados por la válvula correspondiente.', ans:'Escape'},
+      {k:'F', clue:'(Propiedad) Concepto clave en el diseño de piezas sometidas a vibraciones, describe cómo Falla un material por la repetición de cargas menores.', ans:'Fatiga'},
+      {k:'G', clue:'(Lubricante) Lubricante semi-sólido, mezcla de aceite y Gabón metálico, usado donde el aceite puro puede escaparse fácilmente.', ans:'Grasa'},
+      {k:'H', clue:'(Medición - Simulada) Notación utilizada para expresar el número de dureza Brinell, seguido por los parámetros del ensayo.', ans:'HB'},
+      {k:'I', clue:'(Ensayo) Ensayo que mide la capacidad de un material para absorber energía antes de romperse por un golpe o choque.', ans:'Impacto'},
+      {k:'J', clue:'(Práctica) Uno de los nombres que aparecen en el trabajo práctico de dureza, junto a Costanzo y Fernández.', ans:'Juan'},
+      {k:'K', clue:'(Unidad de Fuerza) Unidad de medida para la fuerza (K) aplicada en los ensayos de dureza, como en la notación Brinell (kgf).', ans:'Kilogramo-fuerza'},
+      {k:'L', clue:'(Propiedad) Tipo de fuerza máxima que un material puede aguantar un número muy alto de veces sin romperse (Límite de...).', ans:'Límite de Fatiga'},
+      {k:'M', clue:'(Lubricante) Tipo de lubricante más común y económico, Mineral, derivado directamente del petróleo.', ans:'Mineral'},
+      {k:'N', clue:'(Ensayo) Pruebas de materiales que No alteran la geometría ni las propiedades de la pieza (Ensayos No Destructivos).', ans:'No Destructivos'},
+      {k:'O', clue:'(Motor) Nombre del cicLO termodinámico de cuatro tiempos que describe el funcionamiento de los motores de gasolina.', ans:'Otto'},
+      {k:'P', clue:'(Propiedad) Capacidad de un material de deformarse Permanentemente sin llegar a romperse.', ans:'Plasticidad'},
+      {k:'Q', clue:'(Lubricación) Cualidad del lubricante que permite Que los contaminantes permanezcan suspendidos y sean retirados en el cambio de aceite (capacidad de Q... de partículas).', ans:'Quelación'},
+      {k:'R', clue:'(Ensayo) Ensayo de dureza que utiliza un penetrador en forma de cono de diamante o bola de acero, y tiene una Rápida lectura directa.', ans:'Rockwell'},
+      {k:'S', clue:'(Lubricante) Tipo de lubricante fabricado Sintéticamente, que ofrece mejor rendimiento en condiciones extremas de temperatura.', ans:'Sintético'},
+      {k:'T', clue:'(Ensayo) Ensayo Destructivo que mide la fuerza máxima que un material aguanta si se tira de él una sola vez (Tracción).', ans:'Tracción'},
+      {k:'U', clue:'(END) Ensayo No Destructivo que utiliza Undas sonoras de alta frecuencia para detectar discontinuidades o defectos Unternos.', ans:'Ultrasonido'},
+      {k:'V', clue:'(Propiedad) Propiedad de un lubricante definida como su resistencia a fluir, crucial para la formación de la película protectora.', ans:'Viscosidad'}
+    ];
+
+    const pointsPer = 40;
+    const maxPoints = 1000; // as specified (25 x 40)
+
+    // --- Construcción UI ---
+    const board = document.getElementById('board');
+    const cluesBox = document.getElementById('clues');
+
+    items.forEach((it, idx)=>{
+      // Board cell
+      const cell = document.createElement('div'); cell.className='cell';
+      const letter = document.createElement('div'); letter.className='letter'; letter.textContent = it.k;
+      const input = document.createElement('input'); input.setAttribute('data-idx',idx); input.setAttribute('maxlength',40);
+      input.placeholder = 'Respuesta...';
+      input.addEventListener('keydown', e=>{ if(e.key==='Enter'){ checkOne(idx) } });
+      cell.appendChild(letter); cell.appendChild(input);
+      board.appendChild(cell);
+
+      // Clue
+      const clue = document.createElement('div'); clue.className='clue';
+      clue.innerHTML = `<div class="letter">${it.k}</div><div class="meta"><strong>${it.k}</strong> <small>${it.clue}</small></div>`;
+      clue.addEventListener('click', ()=>{
+        document.querySelectorAll('#board input')[idx].focus();
+      });
+      cluesBox.appendChild(clue);
+    });
+
+    // --- Helpers ---
+    function normalize(s){ return String(s||'').normalize('NFD').replace(/\p{Diacritic}/gu,'').trim().toLowerCase(); }
+
+    function checkOne(idx){
+      const input = document.querySelector(`#board input[data-idx='${idx}']`);
+      const val = input.value;
+      const correct = items[idx].ans;
+      if(normalize(val) === normalize(correct)){
+        input.disabled = true; input.style.border='2px solid rgba(37,99,235,0.9)'; input.style.background='transparent';
+        input.value = items[idx].ans; // canonical
+      } else {
+        input.style.border='2px solid rgba(220,38,38,0.3)';
+      }
+      updateScore();
+    }
+
+    function updateScore(){
+      const inputs = Array.from(document.querySelectorAll('#board input'));
+      let hits=0;
+      inputs.forEach((inp,i)=>{ if(normalize(inp.value) === normalize(items[i].ans)) hits++; });
+      document.getElementById('hits').textContent = hits;
+      document.getElementById('points').textContent = Math.min(hits * pointsPer, maxPoints);
+    }
+
+    document.getElementById('checkAll').addEventListener('click', ()=>{
+      document.querySelectorAll('#board input').forEach((inp,i)=>{
+        if(!inp.disabled) checkOne(i);
+      });
+      document.getElementById('resultBox').textContent = 'Comprobado. Revisa los bordes rojos para ver dónde fallaste.';
+    });
+
+    document.getElementById('revealAll').addEventListener('click', ()=>{
+      if(!confirm('Revelar todas las respuestas eliminará la prueba. ¿Continuar?')) return;
+      document.querySelectorAll('#board input').forEach((inp,i)=>{ inp.value = items[i].ans; inp.disabled=true; inp.style.border='2px solid rgba(37,99,235,0.9)'; });
+      updateScore();
+      document.getElementById('resultBox').textContent = 'Respuestas reveladas.';
+    });
+
+    document.getElementById('reset').addEventListener('click', ()=>{
+      if(!confirm('¿Reiniciar todo?')) return;
+      document.querySelectorAll('#board input').forEach((inp)=>{ inp.value=''; inp.disabled=false; inp.style.border='none'; });
+      updateScore();
+      document.getElementById('resultBox').textContent = 'Listo — comienza de nuevo.';
+    });
+
+    // Autofill saved progress (localStorage)
+    const STORAGE_KEY = 'roscon_progress_v1';
+    function saveProgress(){
+      const data = Array.from(document.querySelectorAll('#board input')).map(i=>i.value);
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    }
+    function loadProgress(){
+      try{
+        const raw = localStorage.getItem(STORAGE_KEY); if(!raw) return;
+        const arr = JSON.parse(raw);
+        arr.forEach((v,i)=>{ if(v){ const inp = document.querySelector(`#board input[data-idx='${i}']`); inp.value = v; if(normalize(v)===normalize(items[i].ans)) inp.disabled=true; }
+        });
+        updateScore();
+      }catch(e){/* ignore */}
+    }
+    // Save frequently
+    setInterval(saveProgress,2000);
+    window.addEventListener('beforeunload', saveProgress);
+
+    // Init
+    loadProgress(); updateScore();
+  </script>
+</body>
+</html>
